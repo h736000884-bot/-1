@@ -1,0 +1,127 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Readex Pro', 'IBM Plex Sans Arabic', sans-serif;
+    --font-sans: 'IBM Plex Sans Arabic', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+
+    /* Default: Royal Hypermarket Blue (Tawfeer-inspired crisp commerce palette) */
+    --brand: #1455ac;
+    --brand-hover: #0f4188;
+    --brand-ink: #1455ac;
+    --brand-soft: rgba(20, 85, 172, 0.08);
+    --brand-border: rgba(20, 85, 172, 0.25);
+
+    --hero-bg: #0b1c38;
+    --hero-card: #12274b;
+    --hero-glow: rgba(56, 189, 248, 0.16);
+    --hero-accent: #7dd3fc;
+    --hero-cta: #38bdf8;
+    --hero-cta-hover: #7dd3fc;
+    --hero-cta-ink: #082f49;
+  }
+
+  :root.dark {
+    --brand-ink: #60a5fa;
+    --brand-soft: rgba(96, 165, 250, 0.14);
+    --brand-border: rgba(96, 165, 250, 0.35);
+  }
+
+  :root[data-accent='red'] {
+    --brand: #c81e1e;
+    --brand-hover: #9b1c1c;
+    --brand-ink: #c81e1e;
+    --brand-soft: rgba(200, 30, 30, 0.08);
+    --brand-border: rgba(200, 30, 30, 0.25);
+
+    --hero-bg: #240b0e;
+    --hero-card: #341116;
+    --hero-glow: rgba(251, 191, 36, 0.14);
+    --hero-accent: #fcd34d;
+    --hero-cta: #fbbf24;
+    --hero-cta-hover: #fcd34d;
+    --hero-cta-ink: #291500;
+  }
+
+  :root.dark[data-accent='red'] {
+    --brand-ink: #f87171;
+    --brand-soft: rgba(248, 113, 113, 0.14);
+    --brand-border: rgba(248, 113, 113, 0.35);
+  }
+
+  :root[data-accent='emerald'] {
+    --brand: #007d53;
+    --brand-hover: #006644;
+    --brand-ink: #007d53;
+    --brand-soft: rgba(0, 125, 83, 0.08);
+    --brand-border: rgba(0, 125, 83, 0.25);
+
+    --hero-bg: #0b1512;
+    --hero-card: #111f1b;
+    --hero-glow: rgba(16, 185, 129, 0.15);
+    --hero-accent: #6ee7b7;
+    --hero-cta: #34d399;
+    --hero-cta-hover: #6ee7b7;
+    --hero-cta-ink: #05291e;
+  }
+
+  :root.dark[data-accent='emerald'] {
+    --brand-ink: #34d399;
+    --brand-soft: rgba(52, 211, 153, 0.14);
+    --brand-border: rgba(52, 211, 153, 0.35);
+  }
+
+  :root[data-accent='violet'] {
+    --brand: #6d28d9;
+    --brand-hover: #5b21b6;
+    --brand-ink: #6d28d9;
+    --brand-soft: rgba(109, 40, 217, 0.08);
+    --brand-border: rgba(109, 40, 217, 0.25);
+
+    --hero-bg: #170e2e;
+    --hero-card: #221642;
+    --hero-glow: rgba(196, 181, 253, 0.16);
+    --hero-accent: #ddd6fe;
+    --hero-cta: #c4b5fd;
+    --hero-cta-hover: #ddd6fe;
+    --hero-cta-ink: #1e103c;
+  }
+
+  :root.dark[data-accent='violet'] {
+    --brand-ink: #c4b5fd;
+    --brand-soft: rgba(196, 181, 253, 0.14);
+    --brand-border: rgba(196, 181, 253, 0.35);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #f4f6f9;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html.dark {
+    background-color: #0b1017;
+    color: #f1f5f9;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

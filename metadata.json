@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix توفير ون",
+  "description": "تطبيق كيو للتسوق الذكي وتوصيل المقاضي والاحتياجات اليومية بأسعار تنافسية ومواعيد توصيل مجدولة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
