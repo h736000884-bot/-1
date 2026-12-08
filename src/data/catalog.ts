@@ -7,7 +7,8 @@ import {
   RecipeIngredient,
 } from '../types';
 
-export const CATALOG_DATA_URL =
+export const CATALOG_DATA_URL = '/assets/aistudio/sulimanplus_catalog.json';
+export const TAWFEER_CATALOG_DATA_URL =
   '/assets/aistudio/tawfeerhyper_pages_1_to_64_84e7b3fd.json';
 
 export const HERO_IMAGE =
@@ -17,13 +18,8 @@ export const SERVICE_NEIGHBORHOODS = [
   'صنعاء · حي حدة',
   'صنعاء · شارع الستين',
   'صنعاء · حي السبعين',
+  'صنعاء · شارع الخمسين',
   'صنعاء · التحرير',
-  'عدن · المنصورة',
-  'عدن · خور مكسر',
-  'عدن · كريتر',
-  'تعز · شارع جمال',
-  'المكلا · فوة',
-  'إب · الدائري',
 ];
 
 export const FREE_DELIVERY_THRESHOLD = 10000;
@@ -33,7 +29,7 @@ export const PROMO_CODES: Record<
   string,
   { type: 'percent' | 'fixed'; value: number; minSubtotal?: number; label: string }
 > = {
-  Q15: { type: 'percent', value: 15, label: 'خصم 15% من هايبر ون' },
+  Q15: { type: 'percent', value: 15, label: 'خصم 15% من سليمان بلس' },
   HALA: {
     type: 'fixed',
     value: 1500,
@@ -78,6 +74,7 @@ export function buildDynamicBundles(products: Product[]): Bundle[] {
   const chips = byCategory('chips');
   const nuts = byCategory('nuts');
   const candy = byCategory('candy');
+  const drinks = byCategory('drinks');
 
   const pick = (list: Product[], index: number, fallbackIndex: number) =>
     list[index] ?? products[fallbackIndex] ?? products[0];
@@ -91,7 +88,7 @@ export function buildDynamicBundles(products: Product[]): Bundle[] {
 
   const chip1 = pick(chips, 0, 4);
   const chip2 = pick(chips, 1, 5);
-  const chip3 = pick(chips, 2, 6);
+  const drink1 = pick(drinks, 0, 6);
   const candy1 = pick(candy, 0, 7);
 
   const nut1 = pick(nuts, 0, 8);
@@ -108,7 +105,7 @@ export function buildDynamicBundles(products: Product[]): Bundle[] {
   const snackItems = [
     { product: chip1, qty: 4 },
     { product: chip2, qty: 4 },
-    { product: chip3, qty: 2 },
+    { product: drink1, qty: 2 },
     { product: candy1, qty: 2 },
   ];
 
@@ -132,7 +129,7 @@ export function buildDynamicBundles(products: Product[]): Bundle[] {
     {
       id: 'bundle-family-snacks',
       title: 'بوكس الشوكولاتة والبسكويت العائلي',
-      subtitle: 'تشكيلة مختارة من أشهر أنواع الشوكولاتة والبسكويت للبيت',
+      subtitle: 'تشكيلة مختارة من أشهر أصناف هايبر سليمان بلس',
       itemCount: familyItems.reduce((s, i) => s + i.qty, 0),
       itemsSummary: familyItems.map((i) => `${i.product.name} (×${i.qty})`),
       items: familyItems.map((i) => ({ product: i.product, quantity: i.qty })),
@@ -147,7 +144,7 @@ export function buildDynamicBundles(products: Product[]): Bundle[] {
     {
       id: 'bundle-movie-night',
       title: 'بوكس التسالي والمقرمشات للجمعات',
-      subtitle: 'بطاطس ومقرمشات متنوعة مع حلويات تناسب سهرات العائلة',
+      subtitle: 'بطاطس ومقرمشات ومشروبات متنوعة تناسب سهرات العائلة',
       itemCount: snackItems.reduce((s, i) => s + i.qty, 0),
       itemsSummary: snackItems.map((i) => `${i.product.name} (×${i.qty})`),
       items: snackItems.map((i) => ({ product: i.product, quantity: i.qty })),
@@ -162,7 +159,7 @@ export function buildDynamicBundles(products: Product[]): Bundle[] {
     {
       id: 'bundle-nuts-hospitality',
       title: 'بوكس المكسرات والضيافة الفاخر',
-      subtitle: 'مكسرات محمصة وبسكويت ضيافة جاهز للتقديم مع القهوة والشاي',
+      subtitle: 'مكسرات وبسكويت ضيافة جاهز للتقديم مع القهوة والشاي',
       itemCount: hospitalityItems.reduce((s, i) => s + i.qty, 0),
       itemsSummary: hospitalityItems.map((i) => `${i.product.name} (×${i.qty})`),
       items: hospitalityItems.map((i) => ({
@@ -183,7 +180,6 @@ export function buildDynamicBundles(products: Product[]): Bundle[] {
 export function buildDynamicRecipes(products: Product[]): Recipe[] {
   if (products.length === 0) return [];
 
-  const byId = new Map(products.map((p) => [p.id, p]));
   const byCategory = (cat: Product['category']) =>
     products.filter((p) => p.category === cat && p.hasRealImage);
 
@@ -191,13 +187,16 @@ export function buildDynamicRecipes(products: Product[]): Recipe[] {
   const biscuits = byCategory('biscuits');
   const nuts = byCategory('nuts');
   const candy = byCategory('candy');
+  const pantry = byCategory('pantry');
 
-  const resolveProduct = (
-    preferredId: string,
+  const resolveByKeyword = (
+    keyword: string,
     fallbackCategory: Product['category'],
     fallbackIndex: number
   ): Product => {
-    const exact = byId.get(preferredId);
+    const exact = products.find(
+      (p) => p.hasRealImage && p.name.includes(keyword)
+    );
     if (exact) return exact;
     const pool =
       fallbackCategory === 'chocolates'
@@ -206,13 +205,15 @@ export function buildDynamicRecipes(products: Product[]): Recipe[] {
         ? biscuits
         : fallbackCategory === 'nuts'
         ? nuts
+        : fallbackCategory === 'pantry'
+        ? pantry
         : candy;
     return pool[fallbackIndex] ?? products[fallbackIndex] ?? products[0];
   };
 
   const buildIngredients = (
     specs: {
-      id: string;
+      keyword: string;
       qty: number;
       roleNote: string;
       fallbackCat: Product['category'];
@@ -220,8 +221,8 @@ export function buildDynamicRecipes(products: Product[]): Recipe[] {
     }[]
   ): RecipeIngredient[] =>
     specs.map((spec) => {
-      const product = resolveProduct(
-        spec.id,
+      const product = resolveByKeyword(
+        spec.keyword,
         spec.fallbackCat,
         spec.fallbackIdx
       );
@@ -252,28 +253,28 @@ export function buildDynamicRecipes(products: Product[]): Recipe[] {
 
   const cheesecakeIngredients = buildIngredients([
     {
-      id: 'bskwyt-mkfytyz-dyjstyf-wrjnl-400jm-25-mjn',
+      keyword: 'دايجستيف',
       qty: 1,
       roleNote: 'للقاعدة المقرمشة',
       fallbackCat: 'biscuits',
       fallbackIdx: 0,
     },
     {
-      id: 'shwkwlt-syl-nwtyl-blbndq-400jm',
+      keyword: 'نوتيلا',
       qty: 1,
       roleNote: 'للحشوة والتغليف',
       fallbackCat: 'chocolates',
       fallbackIdx: 0,
     },
     {
-      id: 'jyltyn-mlwdy-sfy-bdwn-lwn-w-nkh-50-jm',
+      keyword: 'حليب',
       qty: 1,
-      roleNote: 'لتماسك الطبقة الباردة',
-      fallbackCat: 'candy',
+      roleNote: 'للقوام الكريمي المتماسك',
+      fallbackCat: 'pantry',
       fallbackIdx: 0,
     },
     {
-      id: 'lwz-strly-rqm-1',
+      keyword: 'لوز',
       qty: 1,
       roleNote: 'لوز محمص للتزيين',
       fallbackCat: 'nuts',
@@ -283,30 +284,30 @@ export function buildDynamicRecipes(products: Product[]): Recipe[] {
 
   const kunafaIngredients = buildIngredients([
     {
-      id: 'shwkwlt-swyt-mwn-mhshw-blknf-m-krym-lfstq-125-jm',
+      keyword: 'فستق',
+      qty: 1,
+      roleNote: 'تزيين الفستق الحلبي',
+      fallbackCat: 'nuts',
+      fallbackIdx: 1,
+    },
+    {
+      keyword: 'شوكولات',
       qty: 2,
-      roleNote: 'حشوة الكنافة والفستق',
+      roleNote: 'صوص الشوكولاتة والدهن',
       fallbackCat: 'chocolates',
       fallbackIdx: 1,
     },
     {
-      id: 'krym-lshwklt-twdy-zbd-lkkw-m-lbndq-1-kjm',
-      qty: 1,
-      roleNote: 'صوص الشوكولاتة والدهن',
-      fallbackCat: 'chocolates',
-      fallbackIdx: 2,
-    },
-    {
-      id: 'bskwyt-brytny-kwkyz-fstq-wlwz-81-jm',
+      keyword: 'كوكيز',
       qty: 2,
-      roleNote: 'طبقة كوكيز الفستق واللوز',
+      roleNote: 'طبقة كوكيز مقرمشة',
       fallbackCat: 'biscuits',
       fallbackIdx: 1,
     },
     {
-      id: 'bskwyt-mry-syl-170jm-twyl',
+      keyword: 'ويفر',
       qty: 1,
-      roleNote: 'قاعدة البسكويت الناعم',
+      roleNote: 'قاعدة الويفر والبسكويت',
       fallbackCat: 'biscuits',
       fallbackIdx: 2,
     },
@@ -314,59 +315,59 @@ export function buildDynamicRecipes(products: Product[]): Recipe[] {
 
   const rockyRoadIngredients = buildIngredients([
     {
-      id: 'hlw-mrshmlw-mjykl-myny-wyt-bnkh-lfnyly-150-jm',
+      keyword: 'مارشميلو',
       qty: 1,
-      roleNote: 'مارشميلو ميني أبيض',
+      roleNote: 'مارشميلو طري للتقطيع',
       fallbackCat: 'candy',
-      fallbackIdx: 1,
+      fallbackIdx: 0,
     },
     {
-      id: 'bskwyt-whw-bwy-wryw-38jm',
-      qty: 3,
-      roleNote: 'قطع كوكيز داكنة مقرمشة',
+      keyword: 'بسكويت',
+      qty: 2,
+      roleNote: 'قطع بسكويت مقرمشة',
       fallbackCat: 'biscuits',
       fallbackIdx: 3,
     },
     {
-      id: 'shwkwlt-kyndr-bw-wld-blhlyb-50jm',
+      keyword: 'كيندر',
       qty: 2,
       roleNote: 'تذويب الشوكولاتة بالحليب',
       fallbackCat: 'chocolates',
       fallbackIdx: 0,
     },
     {
-      id: 'jwz-yn-ljml',
+      keyword: 'بندق',
       qty: 1,
-      roleNote: 'جوز عين الجمل المجروش',
+      roleNote: 'مكسرات محمصة مجروشة',
       fallbackCat: 'nuts',
-      fallbackIdx: 1,
+      fallbackIdx: 2,
     },
   ]);
 
   const granolaIngredients = buildIngredients([
     {
-      id: 'rqyq-ldhr-kwrn-flks-rwyl-rm-375-jrm',
+      keyword: 'كورن',
       qty: 1,
       roleNote: 'رقائق الذرة المقرمشة',
       fallbackCat: 'biscuits',
       fallbackIdx: 4,
     },
     {
-      id: 'bskwyt-dymh-blshwfn-250-jm',
-      qty: 2,
+      keyword: 'شوفان',
+      qty: 1,
       roleNote: 'شوفان محمص مجروش',
       fallbackCat: 'biscuits',
       fallbackIdx: 5,
     },
     {
-      id: 'zbyb-bldy-rqm-1',
+      keyword: 'زبيب',
       qty: 1,
-      roleNote: 'زبيب بلدي للحلاوة الطبيعية',
+      roleNote: 'زبيب للحلاوة الطبيعية',
       fallbackCat: 'nuts',
       fallbackIdx: 2,
     },
     {
-      id: 'kjw-hbh-kbyr-mhms',
+      keyword: 'كاجو',
       qty: 1,
       roleNote: 'كاجو محمص غني',
       fallbackCat: 'nuts',
@@ -377,47 +378,47 @@ export function buildDynamicRecipes(products: Product[]): Recipe[] {
   return [
     {
       id: 'recipe-nutella-cheesecake',
-      title: 'تشيز كيك النوتيلا والدايجستيف البارد',
+      title: 'تشيز كيك الشوكولاتة والدايجستيف البارد',
       category: 'حلويات باردة',
       prepTime: '20 دقيقة',
       servings: 6,
-      subtitle: 'حلى عائلي فاخر بدون فرن بقاعدة دايجستيف مقرمشة وطبقة نوتيلا غنية',
+      subtitle: 'حلى عائلي فاخر بدون فرن بقاعدة دايجستيف مقرمشة وطبقة كاكاو غنية',
       image: '/src/assets/images/recipe_nutella_cheesecake_1796328171489.jpg',
       steps: [
         'اطحن بسكويت الدايجستيف جيداً ورصه في قاع قالب التشيز كيك بالتساوي.',
-        'أذب الجيلاتين في ربع كوب ماء دافئ وامزجه مع النوتيلا حتى يصبح القوام كريمياً ناعماً.',
-        'اسكب الخليط فوق القاعدة وأدخله الثلاجة ساعتين، ثم زينه بشرائح اللوز المحمص.',
+        'امزج كريمة الشوكولاتة مع الحليب حتى يصبح القوام كريمياً ناعماً.',
+        'اسكب الخليط فوق القاعدة وأدخله الثلاجة ساعتين، ثم زينه باللوز المحمص.',
       ],
       ingredients: cheesecakeIngredients,
       ...makeTotals(cheesecakeIngredients),
     },
     {
       id: 'recipe-kunafa-pistachio',
-      title: 'حلى الكنافة المقرمشة بالفستق والشوكولاتة',
+      title: 'حلى الكوكيز المقرمش بالفستق والشوكولاتة',
       category: 'حلويات شرقية',
       prepTime: '25 دقيقة',
       servings: 6,
-      subtitle: 'مربعات ضيافة بنكهة الكنافة والفستق الحلبي المغطاة بكريمة الشوكولاتة',
+      subtitle: 'مربعات ضيافة بنكهة الفستق الحلبي المغطاة بالشوكولاتة والويفر',
       image: '/src/assets/images/recipe_kunafa_chocolate_1796328171637.jpg',
       steps: [
-        'رتب بسكويت ماري مع كوكيز الفستق واللوز كطبقة سفلية متماسكة في صينية التقديم.',
-        'ذوّب ألواح الكنافة بالفستق مع طبقة من كريمة الشوكولاتة ووزعها فوق البسكويت.',
-        'برد الصينية 45 دقيقة ثم قطعها إلى مربعات أنيقة وزين الوجه بخطوط الشوكولاتة.',
+        'رتب الويفر مع الكوكيز كطبقة سفلية متماسكة في صينية التقديم.',
+        'ذوّب الشوكولاتة ووزعها فوق البسكويت مع رشة الفستق.',
+        'برد الصينية 45 دقيقة ثم قطعها إلى مربعات أنيقة للتقديم.',
       ],
       ingredients: kunafaIngredients,
       ...makeTotals(kunafaIngredients),
     },
     {
       id: 'recipe-rocky-road',
-      title: 'روكي رود المارشميلو والبسكويت والجوز',
+      title: 'روكي رود المارشميلو والبسكويت والمكسرات',
       category: 'ضيافة سريعة',
       prepTime: '15 دقيقة',
       servings: 8,
-      subtitle: 'قطع شوكولاتة منزلية سريعة مليئة بالمارشميلو الطري والكوكيز وجوز عين الجمل',
+      subtitle: 'قطع شوكولاتة منزلية سريعة مليئة بالمارشميلو الطري والبسكويت',
       image: '/src/assets/images/recipe_rocky_road_1796328172149.jpg',
       steps: [
         'ذوّب شوكولاتة الحليب على حمام مائي هادئ حتى تصبح لامعة وسائلة تماماً.',
-        'اكسر بسكويت الأوريو وجوز عين الجمل إلى قطع متوسطة واخلطها مع المارشميلو.',
+        'اكسر البسكويت والمكسرات إلى قطع متوسطة واخلطها مع المارشميلو.',
         'اسكب الشوكولاتة المذابة فوق المزيج وافرده على ورق زبدة حتى يتماسك ثم قطعه مربعات.',
       ],
       ingredients: rockyRoadIngredients,
@@ -429,12 +430,12 @@ export function buildDynamicRecipes(products: Product[]): Recipe[] {
       category: 'فطور وسناك صحي',
       prepTime: '20 دقيقة',
       servings: 6,
-      subtitle: 'خلطة فطور مشبعة ومقرمشة من رقائق الذرة والشوفان مع الكاجو والزبيب البلدي',
+      subtitle: 'خلطة فطور مشبعة ومقرمشة من رقائق الذرة والشوفان مع الكاجو والزبيب',
       image: '/src/assets/images/recipe_granola_nuts_1796328172444.jpg',
       steps: [
-        'اكسر بسكويت الشوفان خشناً واخلطه مع رقائق الذرة والكاجو المحمص.',
+        'اخلط رقائق الذرة والشوفان مع الكاجو المحمص.',
         'حمص الخليط في مقلاة جافة لـ 5 دقائق لتعزيز القرمشة والنكهة الدافئة.',
-        'اتركه يبرد ثم أضف الزبيب البلدي واحفظه في برطمان زجاجي للتقديم مع الحليب أو الزبادي.',
+        'اتركه يبرد ثم أضف الزبيب واحفظه في برطمان زجاجي للتقديم مع الحليب.',
       ],
       ingredients: granolaIngredients,
       ...makeTotals(granolaIngredients),
@@ -444,7 +445,7 @@ export function buildDynamicRecipes(products: Product[]): Recipe[] {
 
 export const INITIAL_ORDERS: OrderRecord[] = [
   {
-    id: 'Q-4821',
+    id: 'SP-4821',
     createdAt: 'اليوم · 11:20 ص',
     customerName: 'فهد الحمادي',
     phone: '771234567',
@@ -453,42 +454,42 @@ export const INITIAL_ORDERS: OrderRecord[] = [
     deliverySlot: 'اليوم · 2:00 م – 4:00 م',
     paymentMethod: 'kuraimi',
     statusStep: 2,
-    subtotal: 7100,
+    subtotal: 2440,
     discount: 0,
     deliveryFee: 1000,
-    total: 8100,
+    total: 3440,
     items: [
       {
-        key: 'lwz-strly-rqm-1::default',
-        productId: 'lwz-strly-rqm-1',
-        name: 'لوز استرالي رقم 1',
-        unit: 'عبوة أصلية',
-        price: 6000,
-        originalPrice: 6800,
-        quantity: 1,
-        image: 'https://www.tawfeerhyper.com/storage/product/thumbnail/70003.jpg',
-        svgMotif: 'nuts',
-      },
-      {
-        key: 'shwkwlt-kyndr-bw-wld-blhlyb-50jm::default',
-        productId: 'shwkwlt-kyndr-bw-wld-blhlyb-50jm',
-        name: 'شوكولاتة كيندر ابو ولد بالحليب 50جم',
-        unit: '50جم',
-        price: 500,
+        key: '14770::default',
+        productId: '14770',
+        name: 'بسكويت بريتانيا دايجستيف دايت 350 جرام',
+        unit: '350 جرام',
+        price: 980,
         quantity: 1,
         image:
-          'https://www.tawfeerhyper.com/storage/product/thumbnail/80177609.jpg',
-        svgMotif: 'chocolate',
+          'https://sulimanplus.com/storage/product/2026-12-04-6b122dc9c314b.webp',
+        svgMotif: 'biscuit',
       },
       {
-        key: 'bskwyt-wlkr-bskrym-blkkw-99jm::default',
-        productId: 'bskwyt-wlkr-bskrym-blkkw-99jm',
-        name: 'بسكويت اولكر بسكريم بالكاكاو 99جم',
-        unit: '99جم',
-        price: 300,
+        key: '14769::default',
+        productId: '14769',
+        name: 'بريتانيا بسكويت داجستيف 400 جم',
+        unit: '400 جم',
+        price: 900,
+        quantity: 1,
+        image:
+          'https://sulimanplus.com/storage/product/2026-12-04-6b122dc6ecd00.webp',
+        svgMotif: 'biscuit',
+      },
+      {
+        key: '14549::default',
+        productId: '14549',
+        name: 'بريتانيا ويفر بالفراولة 75 جم',
+        unit: '75 جم',
+        price: 280,
         quantity: 2,
         image:
-          'https://www.tawfeerhyper.com/storage/product/thumbnail/8690504014201.jpg',
+          'https://sulimanplus.com/storage/product/2026-12-04-6b12103d22595.webp',
         svgMotif: 'biscuit',
       },
     ],
@@ -500,18 +501,18 @@ export const TESTIMONIALS = [
     name: 'أروى الإرياني',
     location: 'حي حدة · صنعاء',
     quote:
-      'أصبحنا نختار كل احتياجات البيت من الحلويات والمكسرات والبسكويت في دقائق مع وضوح الأسعار بالريال اليمني والالتزام التام بموعد التوصيل.',
+      'نسخ وتصدير بيانات الأصناف من تطبيق سليمان بالوصف والسعر ورابط الصورة وفّر علينا أياماً من الإدخال اليدوي.',
   },
   {
     name: 'طارق باوزير',
-    location: 'خور مكسر · عدن',
+    location: 'شارع الخمسين · صنعاء',
     quote:
-      'البحث السريع وسط أكثر من ألف صنف وفر علينا وقتاً طويلاً، والمنتجات تصل مغلفة بعناية وبنفس السعر المعلن دون أي زيادة.',
+      'البحث السريع وسط أكثر من 8,000 صنف من أقسام هايبر ومول ومذاق جعل الوصول لأي منتج ورابط صورته يتم في ثوانٍ.',
   },
   {
     name: 'سلمى المقطري',
-    location: 'شارع جمال · تعز',
+    location: 'التحرير · صنعاء',
     quote:
-      'ميزة إعادة طلب الفاتورة السابقة بضغطة واحدة وبوكسات التوفير المجمعة جعلت طلبات الأسرة الأسبوعية أسهل وأوفر بكثير.',
+      'ملف Excel CSV جاهز باللغة العربية مع الروابط المباشرة للصور والأسعار الدقيقة بالريال اليمني.',
   },
 ];

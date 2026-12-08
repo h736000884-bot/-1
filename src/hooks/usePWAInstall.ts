@@ -15,13 +15,15 @@ export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [isNativeApp, setIsNativeApp] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
     const win = window as CapacitorWindow;
-    const isNativeApp = Boolean(win.Capacitor?.isNativePlatform?.());
+    const nativeApp = Boolean(win.Capacitor?.isNativePlatform?.());
+    setIsNativeApp(nativeApp);
     const isStandalone =
-      isNativeApp ||
+      nativeApp ||
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone ===
         true;
@@ -67,6 +69,7 @@ export function usePWAInstall() {
   return {
     isInstallable: Boolean(deferredPrompt),
     isInstalled,
+    isNativeApp,
     isIOS,
     install,
   };

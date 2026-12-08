@@ -1,4 +1,5 @@
 import { CollectionTab } from '../types';
+import { isNativeApkRuntime } from '../utils/yemenOffersDirect';
 import { PolicyTopicId } from './InfoPolicyModal';
 
 interface FooterProps {
@@ -25,11 +26,11 @@ export function Footer({ onSelectCollection, onOpenPolicy }: FooterProps) {
                 className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-white/15 shrink-0"
               />
               <p className="font-display text-xl font-bold text-slate-900 dark:text-white">
-                هايبر ون
+                كتالوج أصناف سليمان بلس
               </p>
             </div>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed max-w-sm">
-              متجر تسوق رقمي متكامل لتوفير المقاضي، الشوكولاتة، البسكويت، المكسرات، والمقرمشات بأسعار مباشرة بالريال اليمني مع باركود معتمد وتوصيل مجدول.
+              مستودع متكامل لأصناف تطبيق سليمان بلس (sulimanplus.com) يضم أقسام هايبر ومول ومذاق مع الوصف والسعر بالريال اليمني وروابط الصور المباشرة وإمكانية النسخ والتصدير.
             </p>
           </div>
 
@@ -151,6 +152,17 @@ export function Footer({ onSelectCollection, onOpenPolicy }: FooterProps) {
                   الشروط والخصوصية
                 </button>
               </li>
+              {!isNativeApkRuntime() && (
+                <li>
+                  <a
+                    href="/downloads/hyper-one.apk"
+                    download="hyper-one.apk"
+                    className="text-[var(--brand-ink)] font-semibold hover:underline"
+                  >
+                    تطبيق أندرويد (APK)
+                  </a>
+                </li>
+              )}
             </ul>
           </div>
         </div>

@@ -1,14 +1,14 @@
 import { Product } from '../types';
 
 export const QUICK_SEARCH_SUGGESTIONS = [
-  'شوكولاتة',
-  'كيندر',
-  'نوتيلا',
   'بسكويت',
-  'دايجستيف',
-  'بطاطس',
-  'لوز',
-  'كنافة',
+  'شوكولاتة',
+  'قهوة',
+  'عطر',
+  'سيروم',
+  'برجر',
+  'شاي',
+  'حليب',
 ];
 
 const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -32,13 +32,26 @@ export function matchesProductSearch(product: Product, rawQuery: string): boolea
   const tokens = normalizedQuery.split(' ').filter(Boolean);
   if (tokens.length === 0) return true;
 
+  const writtenOfferText = product.offerPageItems?.length
+    ? product.offerPageItems
+        .map((it) => `${it.productName} ${it.size ?? ''} ${it.note ?? ''}`)
+        .join(' ')
+    : '';
+  const summaryText = product.offerPageSummaries?.length
+    ? product.offerPageSummaries.map((s) => s.pageTitle).join(' ')
+    : '';
+
   const haystack = normalizeArabicSearch(
     [
       product.name,
       product.categoryLabel,
+      product.moduleName ?? '',
+      product.storeName ?? '',
       product.unit,
       product.barcode ?? '',
       product.description,
+      writtenOfferText,
+      summaryText,
     ].join(' ')
   );
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BundlesAndProofSection } from './components/BundlesAndProofSection';
 import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
+import { CatalogExportModal, ExportScope } from './components/CatalogExportModal';
 import { CatalogSection } from './components/CatalogSection';
 import { CategoriesView } from './components/CategoriesView';
 import { ContactModal } from './components/ContactModal';
@@ -11,15 +12,23 @@ import { BottomNavTab, MobileBottomNav } from './components/MobileBottomNav';
 import { OrderTrackerSection } from './components/OrderTrackerSection';
 import { ProductModal } from './components/ProductModal';
 import { OfflineIndicator } from './components/PWAInstallButton';
+import { QeuConnectModal } from './components/QeuConnectModal';
 import { QuickOfferMode, QuickOffersStrip } from './components/QuickOffersStrip';
 import { RecipesSection } from './components/RecipesSection';
-import { SplashLogoScreen } from './components/SplashLogoScreen';
+import { SulimanConnectModal } from './components/SulimanConnectModal';
+import { TaibahConnectModal } from './components/TaibahConnectModal';
+import { TawfeerConnectModal } from './components/TawfeerConnectModal';
+import {
+  YemenExtraStoreKey,
+  YemenMarketsModal,
+} from './components/YemenMarketsModal';
 import {
   buildDynamicBundles,
   buildDynamicRecipes,
   CATALOG_DATA_URL,
   INITIAL_ORDERS,
   SERVICE_NEIGHBORHOODS,
+  TAWFEER_CATALOG_DATA_URL,
 } from './data/catalog';
 import {
   AccentColor,
@@ -27,13 +36,26 @@ import {
   CartItem,
   CategoryId,
   CollectionTab,
+  OfferPageItem,
+  OfferPageSummary,
   OrderRecord,
   OrderStatusStep,
   Product,
   SortOption,
+  SulimanModuleId,
 } from './types';
-import { parseCatalogRows, RawCatalogRow } from './utils/parseCatalog';
+import {
+  parseCatalogRows,
+  parseTawfeerCatalogRows,
+  parseYemenOffersCatalogRows,
+  SulimanRawRow,
+  TawfeerRawRow,
+} from './utils/parseCatalog';
 import { matchesProductSearch } from './utils/searchProducts';
+import {
+  fetchSupermarketOffersAuto,
+  readCachedSupermarketOffers,
+} from './utils/yemenOffersDirect';
 
 const CART_STORAGE_KEY = 'qeu_cart_v2';
 const FAVORITES_STORAGE_KEY = 'qeu_favorites_v2';
@@ -103,6 +125,7 @@ export default function App() {
     }
   });
 
+  const [activeModule, setActiveModule] = useState<SulimanModuleId>('all');
   const [activeCategory, setActiveCategory] = useState<CategoryId>('all');
   const [activeCollection, setActiveCollection] =
     useState<CollectionTab>('all');
@@ -117,6 +140,15 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [activePolicy, setActivePolicy] = useState<PolicyTopicId | null>(null);
   const [isContactOpen, setIsContactOpen] = useState(false);
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isQeuModalOpen, setIsQeuModalOpen] = useState(false);
+  const [isTawfeerModalOpen, setIsTawfeerModalOpen] = useState(false);
+  const [isSulimanModalOpen, setIsSulimanModalOpen] = useState(false);
+  const [isTaibahModalOpen, setIsTaibahModalOpen] = useState(false);
+  const [isYemenMarketsOpen, setIsYemenMarketsOpen] = useState(false);
+  const [yemenMarketsFocus, setYemenMarketsFocus] =
+    useState<YemenExtraStoreKey | null>(null);
+  const [exportInitialScope, setExportInitialScope] = useState<ExportScope>('all');
   const [activeOfferMode, setActiveOfferMode] = useState<QuickOfferMode>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [activeOrderId, setActiveOrderId] = useState<string>(
@@ -129,16 +161,49 @@ export default function App() {
     setIsLoadingCatalog(true);
     setCatalogLoadError(null);
     try {
-      const response = await fetch(CATALOG_DATA_URL);
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+      const [sulimanRes, tawfeerRes, yemenOffersRows] = await Promise.allSettled([
+        fetch(CATALOG_DATA_URL),
+        fetch(TAWFEER_CATALOG_DATA_URL),
+        fetchSupermarketOffersAuto(),
+      ]);
+
+      const combined: Product[] = [];
+
+      if (sulimanRes.status === 'fulfilled' && sulimanRes.value.ok) {
+        const rawSuliman = (await sulimanRes.value.json()) as SulimanRawRow[];
+        combined.push(
+          ...parseCatalogRows(Array.isArray(rawSuliman) ? rawSuliman : [])
+        );
       }
-      const rawData = (await response.json()) as RawCatalogRow[];
-      const parsed = parseCatalogRows(Array.isArray(rawData) ? rawData : []);
-      setCatalogProducts(parsed);
+
+      if (tawfeerRes.status === 'fulfilled' && tawfeerRes.value.ok) {
+        const rawTawfeer = (await tawfeerRes.value.json()) as TawfeerRawRow[];
+        combined.push(
+          ...parseTawfeerCatalogRows(
+            Array.isArray(rawTawfeer) ? rawTawfeer : [],
+            combined.length + 100,
+            { allowZeroPrice: true }
+          )
+        );
+      }
+
+      const resolvedYoRows =
+        yemenOffersRows.status === 'fulfilled' && yemenOffersRows.value.length > 0
+          ? yemenOffersRows.value
+          : readCachedSupermarketOffers();
+
+      if (resolvedYoRows.length > 0) {
+        combined.push(...parseYemenOffersCatalogRows(resolvedYoRows, 70000));
+      }
+
+      if (combined.length === 0) {
+        throw new Error('Empty catalog');
+      }
+
+      setCatalogProducts(combined);
     } catch {
       setCatalogLoadError(
-        'تعذر قراءة ملف المنتجات. تأكد من الاتصال وحاول مجدداً.'
+        'تعذر قراءة ملف الأصناف. تأكد من الاتصال وحاول مجدداً.'
       );
     } finally {
       setIsLoadingCatalog(false);
@@ -163,9 +228,188 @@ export default function App() {
     }
   }, [accentColor]);
 
+  const handleOfferItemsExtracted = useCallback(
+    (
+      offerId: string,
+      items: OfferPageItem[],
+      pageSummaries?: OfferPageSummary[]
+    ) => {
+      setCatalogProducts((prev) =>
+        prev.map((item) =>
+          item.id === offerId
+            ? {
+                ...item,
+                offerPageItems: items,
+                offerPageSummaries: pageSummaries ?? item.offerPageSummaries,
+              }
+            : item
+        )
+      );
+      setSelectedProduct((prev) =>
+        prev && prev.id === offerId
+          ? {
+              ...prev,
+              offerPageItems: items,
+              offerPageSummaries: pageSummaries ?? prev.offerPageSummaries,
+            }
+          : prev
+      );
+    },
+    []
+  );
+
   useEffect(() => {
     loadCatalog();
   }, [loadCatalog]);
+
+  const handleImportTawfeerProducts = useCallback(
+    (incoming: Product[]) => {
+      if (incoming.length === 0) return 0;
+      const existingIds = new Set(catalogProducts.map((p) => p.id));
+      const uniqueNew = incoming.filter((p) => !existingIds.has(p.id));
+      if (uniqueNew.length > 0) {
+        setCatalogProducts((prev) => [...prev, ...uniqueNew]);
+      }
+      setActiveModule('tawfeer');
+      setActiveCategory('all');
+      setExportInitialScope('tawfeer');
+      return uniqueNew.length;
+    },
+    [catalogProducts]
+  );
+
+  const handleImportQeuProducts = useCallback(
+    (incoming: Product[]) => {
+      if (incoming.length === 0) return 0;
+      const existingIds = new Set(catalogProducts.map((p) => p.id));
+      const uniqueNew = incoming.filter((p) => !existingIds.has(p.id));
+      if (uniqueNew.length > 0) {
+        setCatalogProducts((prev) => [...prev, ...uniqueNew]);
+      }
+      setActiveModule('qeu');
+      setActiveCategory('all');
+      setExportInitialScope('qeu');
+      return uniqueNew.length;
+    },
+    [catalogProducts]
+  );
+
+  const handleImportSulimanProducts = useCallback(
+    (incoming: Product[]) => {
+      if (incoming.length === 0) return { added: 0, updated: 0 };
+      const incomingById = new Map(incoming.map((p) => [p.id, p]));
+      const existingIds = new Set(catalogProducts.map((p) => p.id));
+
+      let updated = 0;
+      const refreshed = catalogProducts.map((item) => {
+        const match = incomingById.get(item.id);
+        if (!match) return item;
+        updated += 1;
+        return {
+          ...item,
+          price: match.price,
+          originalPrice: match.originalPrice,
+          image: match.image ?? item.image,
+          hasRealImage: match.hasRealImage || item.hasRealImage,
+          categoryLabel: match.categoryLabel || item.categoryLabel,
+          isHistoricDeal: match.isHistoricDeal,
+          dealTag: match.dealTag,
+        };
+      });
+
+      const uniqueNew = incoming.filter((p) => !existingIds.has(p.id));
+      setCatalogProducts([...refreshed, ...uniqueNew]);
+      setActiveModule('suliman');
+      setActiveCategory('all');
+      setExportInitialScope('suliman');
+      return { added: uniqueNew.length, updated };
+    },
+    [catalogProducts]
+  );
+
+  const handleImportTaibahProducts = useCallback(
+    (incoming: Product[]) => {
+      if (incoming.length === 0) return { added: 0, updated: 0 };
+      const incomingById = new Map(incoming.map((p) => [p.id, p]));
+      const existingIds = new Set(catalogProducts.map((p) => p.id));
+
+      let updated = 0;
+      const refreshed = catalogProducts.map((item) => {
+        const match = incomingById.get(item.id);
+        if (!match) return item;
+        updated += 1;
+        return {
+          ...item,
+          price: match.price > 0 ? match.price : item.price,
+          originalPrice: match.originalPrice ?? item.originalPrice,
+          image: match.image ?? item.image,
+          hasRealImage: match.hasRealImage || item.hasRealImage,
+          categoryLabel: match.categoryLabel || item.categoryLabel,
+          barcode: match.barcode ?? item.barcode,
+          sourceUrl: match.sourceUrl ?? item.sourceUrl,
+          isHistoricDeal: match.isHistoricDeal,
+          dealTag: match.dealTag,
+        };
+      });
+
+      const uniqueNew = incoming.filter((p) => !existingIds.has(p.id));
+      setCatalogProducts([...refreshed, ...uniqueNew]);
+      setActiveModule('taibah');
+      setActiveCategory('all');
+      setExportInitialScope('taibah');
+      return { added: uniqueNew.length, updated };
+    },
+    [catalogProducts]
+  );
+
+  const handleImportYemenMarketProducts = useCallback(
+    (storeKey: YemenExtraStoreKey, incoming: Product[]) => {
+      if (incoming.length === 0) return { added: 0, updated: 0 };
+      const incomingById = new Map(incoming.map((p) => [p.id, p]));
+      const existingIdsSnapshot = new Set(catalogProducts.map((p) => p.id));
+      const addedCount = incoming.filter(
+        (p) => !existingIdsSnapshot.has(p.id)
+      ).length;
+      const updatedCount = incoming.length - addedCount;
+
+      setCatalogProducts((prev) => {
+        const baseList =
+          storeKey === 'yemenoffers'
+            ? prev.filter(
+                (item) =>
+                  item.sourceSite !== 'yemenoffers' &&
+                  item.moduleKey !== 'yemenoffers'
+              )
+            : prev;
+        const existingIds = new Set(baseList.map((p) => p.id));
+        const refreshed = baseList.map((item) => {
+          const match = incomingById.get(item.id);
+          if (!match) return item;
+          return {
+            ...item,
+            price: match.price > 0 ? match.price : item.price,
+            originalPrice: match.originalPrice ?? item.originalPrice,
+            image: match.image ?? item.image,
+            galleryImages: match.galleryImages ?? item.galleryImages,
+            hasRealImage: match.hasRealImage || item.hasRealImage,
+            categoryLabel: match.categoryLabel || item.categoryLabel,
+            description: match.description || item.description,
+            highlights:
+              match.highlights.length > 0 ? match.highlights : item.highlights,
+            sourceUrl: match.sourceUrl ?? item.sourceUrl,
+          };
+        });
+        const uniqueNew = incoming.filter((p) => !existingIds.has(p.id));
+        return [...refreshed, ...uniqueNew];
+      });
+
+      setActiveModule(storeKey);
+      setActiveCategory('all');
+      setExportInitialScope(storeKey);
+      return { added: addedCount, updated: updatedCount };
+    },
+    [catalogProducts]
+  );
 
   useEffect(() => {
     try {
@@ -191,28 +435,135 @@ export default function App() {
     }
   }, [orders]);
 
+  const moduleCounts = useMemo<Record<SulimanModuleId, number>>(() => {
+    const counts: Record<SulimanModuleId, number> = {
+      all: catalogProducts.length,
+      suliman: 0,
+      hyper: 0,
+      mall: 0,
+      mathaq: 0,
+      tawfeer: 0,
+      qeu: 0,
+      taibah: 0,
+      smsm: 0,
+      yemenfiy: 0,
+      yemenoffers: 0,
+      mandrain: 0,
+      azab: 0,
+    };
+    for (const p of catalogProducts) {
+      if (p.sourceSite === 'tawfeer' || p.moduleKey === 'tawfeer') {
+        counts.tawfeer += 1;
+      } else if (p.sourceSite === 'qeu' || p.moduleKey === 'qeu') {
+        counts.qeu += 1;
+      } else if (p.sourceSite === 'taibah' || p.moduleKey === 'taibah') {
+        counts.taibah += 1;
+      } else if (p.sourceSite === 'smsm' || p.moduleKey === 'smsm') {
+        counts.smsm += 1;
+      } else if (p.sourceSite === 'yemenfiy' || p.moduleKey === 'yemenfiy') {
+        counts.yemenfiy += 1;
+      } else if (p.sourceSite === 'yemenoffers' || p.moduleKey === 'yemenoffers') {
+        counts.yemenoffers += 1;
+      } else if (p.sourceSite === 'mandrain' || p.moduleKey === 'mandrain') {
+        counts.mandrain += 1;
+      } else if (p.sourceSite === 'azab' || p.moduleKey === 'azab') {
+        counts.azab += 1;
+      } else {
+        counts.suliman += 1;
+        if (p.moduleKey === 'hyper') counts.hyper += 1;
+        else if (p.moduleKey === 'mall') counts.mall += 1;
+        else if (p.moduleKey === 'mathaq') counts.mathaq += 1;
+      }
+    }
+    return counts;
+  }, [catalogProducts]);
+
   const categoryCounts = useMemo<Record<CategoryId, number>>(() => {
     const counts: Record<CategoryId, number> = {
-      all: catalogProducts.length,
+      all: 0,
       deals: 0,
       chocolates: 0,
       biscuits: 0,
       chips: 0,
       nuts: 0,
       candy: 0,
+      drinks: 0,
+      pantry: 0,
+      care: 0,
+      fashion: 0,
+      electronics: 0,
+      food: 0,
       favorites: 0,
     };
 
-    const idSet = new Set(catalogProducts.map((p) => p.id));
+    const scoped =
+      activeModule === 'all'
+        ? catalogProducts
+        : activeModule === 'suliman'
+        ? catalogProducts.filter(
+            (p) =>
+              p.sourceSite !== 'tawfeer' &&
+              p.moduleKey !== 'tawfeer' &&
+              p.sourceSite !== 'qeu' &&
+              p.moduleKey !== 'qeu' &&
+              p.sourceSite !== 'taibah' &&
+              p.moduleKey !== 'taibah' &&
+              p.sourceSite !== 'smsm' &&
+              p.moduleKey !== 'smsm' &&
+              p.sourceSite !== 'yemenfiy' &&
+              p.moduleKey !== 'yemenfiy' &&
+              p.sourceSite !== 'yemenoffers' &&
+              p.moduleKey !== 'yemenoffers' &&
+              p.sourceSite !== 'mandrain' &&
+              p.moduleKey !== 'mandrain' &&
+              p.sourceSite !== 'azab' &&
+              p.moduleKey !== 'azab'
+          )
+        : activeModule === 'tawfeer'
+        ? catalogProducts.filter(
+            (p) => p.sourceSite === 'tawfeer' || p.moduleKey === 'tawfeer'
+          )
+        : activeModule === 'qeu'
+        ? catalogProducts.filter(
+            (p) => p.sourceSite === 'qeu' || p.moduleKey === 'qeu'
+          )
+        : activeModule === 'taibah'
+        ? catalogProducts.filter(
+            (p) => p.sourceSite === 'taibah' || p.moduleKey === 'taibah'
+          )
+        : activeModule === 'smsm'
+        ? catalogProducts.filter(
+            (p) => p.sourceSite === 'smsm' || p.moduleKey === 'smsm'
+          )
+        : activeModule === 'yemenfiy'
+        ? catalogProducts.filter(
+            (p) => p.sourceSite === 'yemenfiy' || p.moduleKey === 'yemenfiy'
+          )
+        : activeModule === 'yemenoffers'
+        ? catalogProducts.filter(
+            (p) => p.sourceSite === 'yemenoffers' || p.moduleKey === 'yemenoffers'
+          )
+        : activeModule === 'mandrain'
+        ? catalogProducts.filter(
+            (p) => p.sourceSite === 'mandrain' || p.moduleKey === 'mandrain'
+          )
+        : activeModule === 'azab'
+        ? catalogProducts.filter(
+            (p) => p.sourceSite === 'azab' || p.moduleKey === 'azab'
+          )
+        : catalogProducts.filter((p) => p.moduleKey === activeModule);
+
+    counts.all = scoped.length;
+    const idSet = new Set(scoped.map((p) => p.id));
     counts.favorites = favorites.filter((id) => idSet.has(id)).length;
 
-    for (const product of catalogProducts) {
+    for (const product of scoped) {
       counts[product.category] += 1;
       if (product.isHistoricDeal) counts.deals += 1;
     }
 
     return counts;
-  }, [catalogProducts, favorites]);
+  }, [activeModule, catalogProducts, favorites]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -220,6 +571,65 @@ export default function App() {
     const maxVal = maxPrice.trim() !== '' ? Number(maxPrice) : null;
 
     const list = catalogProducts.filter((product) => {
+      if (activeModule === 'suliman') {
+        if (
+          product.sourceSite === 'tawfeer' ||
+          product.moduleKey === 'tawfeer' ||
+          product.sourceSite === 'qeu' ||
+          product.moduleKey === 'qeu' ||
+          product.sourceSite === 'taibah' ||
+          product.moduleKey === 'taibah' ||
+          product.sourceSite === 'smsm' ||
+          product.moduleKey === 'smsm' ||
+          product.sourceSite === 'yemenfiy' ||
+          product.moduleKey === 'yemenfiy' ||
+          product.sourceSite === 'yemenoffers' ||
+          product.moduleKey === 'yemenoffers' ||
+          product.sourceSite === 'mandrain' ||
+          product.moduleKey === 'mandrain' ||
+          product.sourceSite === 'azab' ||
+          product.moduleKey === 'azab'
+        ) {
+          return false;
+        }
+      } else if (activeModule === 'tawfeer') {
+        if (product.sourceSite !== 'tawfeer' && product.moduleKey !== 'tawfeer') {
+          return false;
+        }
+      } else if (activeModule === 'qeu') {
+        if (product.sourceSite !== 'qeu' && product.moduleKey !== 'qeu') {
+          return false;
+        }
+      } else if (activeModule === 'taibah') {
+        if (product.sourceSite !== 'taibah' && product.moduleKey !== 'taibah') {
+          return false;
+        }
+      } else if (activeModule === 'smsm') {
+        if (product.sourceSite !== 'smsm' && product.moduleKey !== 'smsm') {
+          return false;
+        }
+      } else if (activeModule === 'yemenfiy') {
+        if (product.sourceSite !== 'yemenfiy' && product.moduleKey !== 'yemenfiy') {
+          return false;
+        }
+      } else if (activeModule === 'yemenoffers') {
+        if (
+          product.sourceSite !== 'yemenoffers' &&
+          product.moduleKey !== 'yemenoffers'
+        ) {
+          return false;
+        }
+      } else if (activeModule === 'mandrain') {
+        if (product.sourceSite !== 'mandrain' && product.moduleKey !== 'mandrain') {
+          return false;
+        }
+      } else if (activeModule === 'azab') {
+        if (product.sourceSite !== 'azab' && product.moduleKey !== 'azab') {
+          return false;
+        }
+      } else if (activeModule !== 'all' && product.moduleKey !== activeModule) {
+        return false;
+      }
       if (activeCategory === 'deals' && !product.isHistoricDeal) return false;
       if (activeCategory === 'favorites' && !favorites.includes(product.id))
         return false;
@@ -280,6 +690,7 @@ export default function App() {
   }, [
     activeCategory,
     activeCollection,
+    activeModule,
     catalogProducts,
     favorites,
     maxPrice,
@@ -290,6 +701,7 @@ export default function App() {
   ]);
 
   const handleResetFilters = () => {
+    setActiveModule('all');
     setActiveCategory('all');
     setActiveCollection('all');
     setActiveOfferMode(null);
@@ -528,8 +940,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F6F9] dark:bg-[#0B1017] text-slate-900 dark:text-slate-100 transition-colors duration-200">
-      <SplashLogoScreen />
-
       <main className="flex-1">
         {activePage === 'categories' ? (
           <CategoriesView
@@ -562,10 +972,37 @@ export default function App() {
               onUpdateProductQuantity={updateProductQuantity}
               cartTotal={totalCartAmount}
               onOpenCart={() => setIsCartOpen(true)}
+              onOpenExport={() => {
+                setExportInitialScope('all');
+                setIsExportOpen(true);
+              }}
+              onOpenSulimanConnect={() => setIsSulimanModalOpen(true)}
+              onOpenTawfeerExport={() => {
+                setActiveModule('tawfeer');
+                setActiveCategory('all');
+                setExportInitialScope('tawfeer');
+                setIsExportOpen(true);
+              }}
+              onOpenTawfeerConnect={() => setIsTawfeerModalOpen(true)}
+              onOpenQeuConnect={() => setIsQeuModalOpen(true)}
+              onOpenTaibahConnect={() => setIsTaibahModalOpen(true)}
+              onOpenYemenMarkets={() => {
+                setYemenMarketsFocus(null);
+                setIsYemenMarketsOpen(true);
+              }}
+              onOpenSupermarketOffers={() => {
+                setActiveModule('yemenoffers');
+                setActiveCategory('all');
+                window.setTimeout(() => {
+                  const el = document.getElementById('catalog');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }, 50);
+              }}
               onBrowseDeals={() => {
                 setActiveOfferMode('weekly');
                 setActiveCategory('deals');
               }}
+              isLoadingOffers={isLoadingCatalog}
             />
 
             <QuickOffersStrip
@@ -578,7 +1015,14 @@ export default function App() {
 
             <CatalogSection
               products={filteredProducts}
+              allProducts={catalogProducts}
               totalCatalogCount={catalogProducts.length}
+              activeModule={activeModule}
+              onModuleChange={(mod) => {
+                setActiveModule(mod);
+                setActiveCategory('all');
+              }}
+              moduleCounts={moduleCounts}
               categoryCounts={categoryCounts}
               isLoading={isLoadingCatalog}
               loadError={catalogLoadError}
@@ -616,6 +1060,18 @@ export default function App() {
               onAddToCart={(product) => addToCart(product, 1)}
               onUpdateProductQuantity={updateProductQuantity}
               onSelectProduct={setSelectedProduct}
+              onOpenExport={() => {
+                setExportInitialScope(activeModule);
+                setIsExportOpen(true);
+              }}
+              onOpenQeuConnect={() => setIsQeuModalOpen(true)}
+              onOpenTawfeerConnect={() => setIsTawfeerModalOpen(true)}
+              onOpenSulimanConnect={() => setIsSulimanModalOpen(true)}
+              onOpenTaibahConnect={() => setIsTaibahModalOpen(true)}
+              onOpenYemenMarkets={(focusStore) => {
+                setYemenMarketsFocus(focusStore ?? null);
+                setIsYemenMarketsOpen(true);
+              }}
             />
 
             <BundlesAndProofSection
@@ -675,6 +1131,7 @@ export default function App() {
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
         onAddWithVariant={addToCart}
+        onOfferItemsExtracted={handleOfferItemsExtracted}
       />
 
       <InfoPolicyModal
@@ -686,6 +1143,65 @@ export default function App() {
         isOpen={isContactOpen}
         onClose={() => setIsContactOpen(false)}
         defaultNeighborhood={selectedNeighborhood}
+      />
+
+      <CatalogExportModal
+        isOpen={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+        allProducts={catalogProducts}
+        filteredProducts={filteredProducts}
+        initialScope={exportInitialScope}
+        onImportTawfeerProducts={handleImportTawfeerProducts}
+        onOpenQeuConnect={() => setIsQeuModalOpen(true)}
+        onOpenTawfeerConnect={() => setIsTawfeerModalOpen(true)}
+        onOpenSulimanConnect={() => setIsSulimanModalOpen(true)}
+        onOpenTaibahConnect={() => setIsTaibahModalOpen(true)}
+        onOpenYemenMarkets={(focusStore) => {
+          setYemenMarketsFocus(focusStore ?? null);
+          setIsYemenMarketsOpen(true);
+        }}
+      />
+
+      <SulimanConnectModal
+        isOpen={isSulimanModalOpen}
+        onClose={() => setIsSulimanModalOpen(false)}
+        existingCount={moduleCounts.suliman}
+        onImportProducts={handleImportSulimanProducts}
+      />
+
+      <TawfeerConnectModal
+        isOpen={isTawfeerModalOpen}
+        onClose={() => setIsTawfeerModalOpen(false)}
+        existingCount={moduleCounts.tawfeer}
+        onImportProducts={handleImportTawfeerProducts}
+      />
+
+      <QeuConnectModal
+        isOpen={isQeuModalOpen}
+        onClose={() => setIsQeuModalOpen(false)}
+        existingCount={moduleCounts.qeu}
+        onImportProducts={handleImportQeuProducts}
+      />
+
+      <TaibahConnectModal
+        isOpen={isTaibahModalOpen}
+        onClose={() => setIsTaibahModalOpen(false)}
+        existingCount={moduleCounts.taibah}
+        onImportProducts={handleImportTaibahProducts}
+      />
+
+      <YemenMarketsModal
+        isOpen={isYemenMarketsOpen}
+        onClose={() => setIsYemenMarketsOpen(false)}
+        initialFocusStore={yemenMarketsFocus}
+        storeCounts={{
+          smsm: moduleCounts.smsm,
+          yemenfiy: moduleCounts.yemenfiy,
+          yemenoffers: moduleCounts.yemenoffers,
+          mandrain: moduleCounts.mandrain,
+          azab: moduleCounts.azab,
+        }}
+        onImportProducts={handleImportYemenMarketProducts}
       />
 
       <CartCheckoutDrawer

@@ -1,3 +1,18 @@
+export type SulimanModuleId =
+  | 'all'
+  | 'suliman'
+  | 'hyper'
+  | 'mall'
+  | 'mathaq'
+  | 'tawfeer'
+  | 'qeu'
+  | 'taibah'
+  | 'smsm'
+  | 'yemenfiy'
+  | 'yemenoffers'
+  | 'mandrain'
+  | 'azab';
+
 export type CategoryId =
   | 'all'
   | 'deals'
@@ -6,6 +21,12 @@ export type CategoryId =
   | 'chips'
   | 'nuts'
   | 'candy'
+  | 'drinks'
+  | 'pantry'
+  | 'care'
+  | 'fashion'
+  | 'electronics'
+  | 'food'
   | 'favorites';
 
 export type ProductCategory = Exclude<CategoryId, 'all' | 'deals' | 'favorites'>;
@@ -49,16 +70,63 @@ export interface ProductVariant {
   originalPrice?: number;
 }
 
+export interface OfferPageItem {
+  pageNumber: number;
+  productName: string;
+  size?: string;
+  offerPrice: number;
+  previousPrice?: number | null;
+  platformPrice?: number | null;
+  platformProductName?: string | null;
+  savingsAmount?: number;
+  savingsPercent?: number;
+  note?: string;
+}
+
+export interface OfferPageSummary {
+  pageNumber: number;
+  pageTitle: string;
+  itemsCount: number;
+}
+
 export interface Product {
   id: string;
   name: string;
   category: ProductCategory;
   categoryLabel: string;
+  sourceSite?:
+    | 'suliman'
+    | 'tawfeer'
+    | 'qeu'
+    | 'taibah'
+    | 'smsm'
+    | 'yemenfiy'
+    | 'yemenoffers'
+    | 'mandrain'
+    | 'azab';
+  moduleKey?:
+    | 'hyper'
+    | 'mall'
+    | 'mathaq'
+    | 'tawfeer'
+    | 'qeu'
+    | 'taibah'
+    | 'smsm'
+    | 'yemenfiy'
+    | 'yemenoffers'
+    | 'mandrain'
+    | 'azab';
+  moduleName?: string;
+  rawCategoryName?: string;
+  storeName?: string;
   unit: string;
   origin: string;
   price: number;
   originalPrice?: number;
   image?: string;
+  galleryImages?: string[];
+  offerPageItems?: OfferPageItem[];
+  offerPageSummaries?: OfferPageSummary[];
   hasRealImage?: boolean;
   svgMotif?: SvgMotif;
   description: string;

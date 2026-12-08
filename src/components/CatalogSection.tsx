@@ -1,20 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Barcode,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
+  FileSpreadsheet,
   Heart,
+  Image as ImageIcon,
+  Link2,
   Minus,
   Moon,
   Plus,
   RefreshCw,
   RotateCcw,
   Search,
+  ShoppingCart,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
+  Store,
   Sun,
   Tag,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import {
@@ -23,14 +30,20 @@ import {
   CollectionTab,
   Product,
   SortOption,
+  SulimanModuleId,
 } from '../types';
 import { formatPriceNumber } from '../utils/formatPrice';
+import { OfferComparisonSection } from './OfferComparisonSection';
 import { ProductVisual } from './ProductVisual';
 import { SavingsBadge } from './SavingsBadge';
 
 interface CatalogSectionProps {
   products: Product[];
+  allProducts?: Product[];
   totalCatalogCount: number;
+  activeModule: SulimanModuleId;
+  onModuleChange: (mod: SulimanModuleId) => void;
+  moduleCounts: Record<SulimanModuleId, number>;
   categoryCounts: Record<CategoryId, number>;
   isLoading: boolean;
   loadError: string | null;
@@ -59,16 +72,30 @@ interface CatalogSectionProps {
   onAddToCart: (product: Product) => void;
   onUpdateProductQuantity: (productId: string, delta: number) => void;
   onSelectProduct: (product: Product) => void;
+  onOpenExport: () => void;
+  onOpenQeuConnect?: () => void;
+  onOpenTawfeerConnect?: () => void;
+  onOpenSulimanConnect?: () => void;
+  onOpenTaibahConnect?: () => void;
+  onOpenYemenMarkets?: (
+    focusStore?: 'smsm' | 'yemenfiy' | 'yemenoffers' | 'mandrain' | 'azab'
+  ) => void;
 }
 
 const CATEGORIES: { id: CategoryId; label: string }[] = [
-  { id: 'all', label: 'كل المنتجات' },
-  { id: 'deals', label: 'عروض الجملة والتوفير' },
+  { id: 'all', label: 'كل الأصناف' },
+  { id: 'deals', label: 'عروض وتخفيضات' },
   { id: 'chocolates', label: 'شوكولاتة وكاكاو' },
   { id: 'biscuits', label: 'بسكويت وكيك' },
   { id: 'chips', label: 'بطاطس ومقرمشات' },
   { id: 'nuts', label: 'مكسرات ومجففات' },
   { id: 'candy', label: 'حلويات وعلكة' },
+  { id: 'drinks', label: 'مشروبات وعصائر' },
+  { id: 'pantry', label: 'مقاضي وطازج' },
+  { id: 'care', label: 'العناية والتجميل' },
+  { id: 'fashion', label: 'أزياء وعطور' },
+  { id: 'electronics', label: 'إلكترونيات ومنزل' },
+  { id: 'food', label: 'مطاعم ووجبات' },
   { id: 'favorites', label: 'قائمتي المفضلة' },
 ];
 
@@ -110,7 +137,11 @@ function buildPaginationItems(
 
 export function CatalogSection({
   products,
+  allProducts,
   totalCatalogCount,
+  activeModule,
+  onModuleChange,
+  moduleCounts,
   categoryCounts,
   isLoading,
   loadError,
@@ -139,15 +170,42 @@ export function CatalogSection({
   onAddToCart,
   onUpdateProductQuantity,
   onSelectProduct,
+  onOpenExport,
+  onOpenQeuConnect,
+  onOpenTawfeerConnect,
+  onOpenSulimanConnect,
+  onOpenTaibahConnect,
+  onOpenYemenMarkets,
 }: CatalogSectionProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopyItem = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedId(key);
+    window.setTimeout(() => {
+      setCopiedId((prev) => (prev === key ? null : prev));
+    }, 1600);
+  };
 
   const totalPages = Math.max(1, Math.ceil(products.length / PAGE_SIZE));
 
   useEffect(() => {
     setCurrentPage(1);
   }, [
+    activeModule,
     activeCategory,
     activeCollection,
     searchQuery,
@@ -173,6 +231,7 @@ export function CatalogSection({
   const paginationItems = buildPaginationItems(currentPage, totalPages);
 
   const hasActiveFilters =
+    activeModule !== 'all' ||
     activeCategory !== 'all' ||
     activeCollection !== 'all' ||
     searchQuery.trim() !== '' ||
@@ -187,10 +246,175 @@ export function CatalogSection({
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const moduleTabs: {
+    id: SulimanModuleId;
+    label: string;
+    icon?: 'suliman' | 'tawfeer' | 'qeu' | 'taibah' | 'yemen';
+  }[] = [
+    { id: 'all', label: 'كل الأقسام' },
+    { id: 'suliman', label: 'سليمان بلس', icon: 'suliman' },
+    { id: 'tawfeer', label: 'توفير هايبر · tawfeerhyper.com', icon: 'tawfeer' },
+    { id: 'qeu', label: 'كيو · qeu.app', icon: 'qeu' },
+    { id: 'taibah', label: 'طيبة · taibah-hm.com', icon: 'taibah' },
+    { id: 'smsm', label: 'سمسم · smsm.market', icon: 'yemen' },
+    { id: 'mandrain', label: 'ماندرين · mandrain.com', icon: 'yemen' },
+    { id: 'yemenfiy', label: 'يمنيفاي · yemenfiy.com', icon: 'yemen' },
+    { id: 'azab', label: 'العزب · azab-online.com', icon: 'yemen' },
+    { id: 'yemenoffers', label: 'عروض الهايبرات · سوبرماركت فقط', icon: 'yemen' },
+    { id: 'hyper', label: 'هايبر' },
+    { id: 'mall', label: 'مول' },
+    { id: 'mathaq', label: 'مذاق' },
+  ];
+
+  const isExtraYemenModule =
+    activeModule === 'smsm' ||
+    activeModule === 'mandrain' ||
+    activeModule === 'yemenfiy' ||
+    activeModule === 'azab' ||
+    activeModule === 'yemenoffers';
+
   return (
     <section id="catalog" className="py-6 lg:py-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Reference-Style Horizontal Quick Filter Bar (Filter Button + Category Chips) */}
+        {/* Store & Module Switcher + Copy/Export Action Bar */}
+        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 rounded-2xl p-3 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {moduleTabs.map((mod) => {
+              const isSelected = activeModule === mod.id;
+              const isTawfeer = mod.icon === 'tawfeer';
+              const isQeu = mod.icon === 'qeu';
+              const isTaibah = mod.icon === 'taibah';
+              const isYemen = mod.icon === 'yemen';
+              return (
+                <button
+                  key={mod.id}
+                  type="button"
+                  onClick={() => onModuleChange(mod.id)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                    isSelected
+                      ? isTawfeer
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : isQeu
+                        ? 'bg-violet-600 text-white shadow-xs'
+                        : isTaibah
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : isYemen
+                        ? 'bg-cyan-600 text-white shadow-xs'
+                        : 'bg-[var(--brand)] text-white'
+                      : isTawfeer
+                      ? 'bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 hover:border-emerald-400'
+                      : isQeu
+                      ? 'bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 text-violet-800 dark:text-violet-200 hover:border-violet-400'
+                      : isTaibah
+                      ? 'bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 hover:border-amber-400'
+                      : isYemen
+                      ? 'bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/30 text-cyan-800 dark:text-cyan-200 hover:border-cyan-400'
+                      : 'bg-[#F4F6F9] dark:bg-[#0F1520] text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {mod.icon === 'tawfeer' && (
+                    <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  {mod.icon === 'qeu' && (
+                    <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  {(mod.icon === 'suliman' ||
+                    mod.icon === 'taibah' ||
+                    mod.icon === 'yemen') && (
+                    <Store className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {mod.label} ({formatPriceNumber(moduleCounts[mod.id] ?? 0)})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(activeModule === 'suliman' ||
+              activeModule === 'hyper' ||
+              activeModule === 'mall' ||
+              activeModule === 'mathaq') &&
+              onOpenSulimanConnect && (
+                <button
+                  type="button"
+                  onClick={onOpenSulimanConnect}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>بوابة وتحديث سليمان بلس</span>
+                </button>
+              )}
+
+            {activeModule === 'tawfeer' && onOpenTawfeerConnect && (
+              <button
+                type="button"
+                onClick={onOpenTawfeerConnect}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>بوابة تطبيق التوفير هايبر</span>
+              </button>
+            )}
+
+            {activeModule === 'qeu' && onOpenQeuConnect && (
+              <button
+                type="button"
+                onClick={onOpenQeuConnect}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>ربط وسحب أصناف كيو</span>
+              </button>
+            )}
+
+            {activeModule === 'taibah' && onOpenTaibahConnect && (
+              <button
+                type="button"
+                onClick={onOpenTaibahConnect}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>بوابة وسحب طيبة هايبر</span>
+              </button>
+            )}
+
+            {onOpenYemenMarkets && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenYemenMarkets(isExtraYemenModule ? activeModule : undefined)
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>سحب الهايبرات اليمنية (5 متاجر)</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onOpenExport}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs sm:text-sm font-semibold transition-opacity whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+            >
+              <FileSpreadsheet className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                {activeModule === 'tawfeer'
+                  ? `تصدير توفير هايبر Excel (${formatPriceNumber(products.length)})`
+                  : activeModule === 'qeu'
+                  ? `تصدير كيو Excel (${formatPriceNumber(products.length)})`
+                  : activeModule === 'taibah'
+                  ? `تصدير طيبة هايبر Excel (${formatPriceNumber(products.length)})`
+                  : isExtraYemenModule
+                  ? `تصدير المتجر Excel (${formatPriceNumber(products.length)})`
+                  : `نسخ وتصدير الأصناف (${formatPriceNumber(products.length)})`}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Horizontal Quick Filter Bar (Filter Button + Category Chips) */}
         <div className="flex items-center gap-2.5 overflow-x-auto pb-3 mb-7">
           <button
             type="button"
@@ -202,31 +426,25 @@ export function CatalogSection({
           </button>
 
           {[
-            { id: 'all' as const, label: 'لك', icon: 'sparkles' },
-            { id: 'deals' as const, label: 'عروض الجملة', icon: 'tag' },
-            { id: 'recipes-jump' as const, label: 'الطبخات', icon: 'none' },
+            { id: 'all' as const, label: 'الكل', icon: 'sparkles' },
+            { id: 'deals' as const, label: 'عروض وتخفيضات', icon: 'tag' },
+            { id: 'pantry' as const, label: 'مقاضي وطازج', icon: 'none' },
             { id: 'chocolates' as const, label: 'الشوكولاتة', icon: 'none' },
             { id: 'biscuits' as const, label: 'البسكويت والكيك', icon: 'none' },
-            { id: 'chips' as const, label: 'المقرمشات', icon: 'none' },
-            { id: 'nuts' as const, label: 'المكسرات', icon: 'none' },
-            { id: 'candy' as const, label: 'الحلويات', icon: 'none' },
+            { id: 'drinks' as const, label: 'المشروبات', icon: 'none' },
+            { id: 'care' as const, label: 'العناية والتجميل', icon: 'none' },
+            { id: 'fashion' as const, label: 'الأزياء والعطور', icon: 'none' },
+            { id: 'electronics' as const, label: 'الإلكترونيات', icon: 'none' },
+            { id: 'food' as const, label: 'المطاعم', icon: 'none' },
             { id: 'favorites' as const, label: 'المفضلة', icon: 'none' },
           ].map((chip) => {
-            const isRecipesJump = chip.id === 'recipes-jump';
-            const isActive = !isRecipesJump && activeCategory === chip.id;
+            const isActive = activeCategory === chip.id;
 
             return (
               <button
                 key={chip.id}
                 type="button"
-                onClick={() => {
-                  if (isRecipesJump) {
-                    const el = document.getElementById('recipes');
-                    if (el) el.scrollIntoView({ behavior: 'smooth' });
-                  } else {
-                    onCategoryChange(chip.id);
-                  }
-                }}
+                onClick={() => onCategoryChange(chip.id)}
                 className={`h-11 px-4 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-sky-50/90 dark:bg-[var(--brand-soft)] border-[#4EA0FF] text-[var(--brand-ink)] shadow-xs'
@@ -314,7 +532,7 @@ export function CatalogSection({
                   className="w-full h-10 px-3 bg-[#F4F6F9] dark:bg-[#0F1520] border border-slate-200 dark:border-white/10 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[var(--brand)] cursor-pointer"
                 >
                   <option value="most-ordered">
-                    الأكثر طلباً (ترتيب Tawfeerhyper)
+                    الترتيب الافتراضي (سليمان بلس)
                   </option>
                   <option value="popular">الأبرز والمصور أولاً</option>
                   <option value="price-asc">الأقل سعراً</option>
@@ -577,6 +795,13 @@ export function CatalogSection({
 
           {/* Main Catalog Grid Area */}
           <div className={mobileFiltersOpen ? 'lg:col-span-9' : 'lg:col-span-12'}>
+            {(activeModule === 'yemenoffers' || activeCategory === 'deals') &&
+              (allProducts?.length ?? products.length) > 0 && (
+                <OfferComparisonSection
+                  allProducts={allProducts ?? products}
+                  onSelectProduct={onSelectProduct}
+                />
+              )}
             {searchQuery.trim() !== '' && (
               <div className="mb-4 px-4 py-2.5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
@@ -640,22 +865,69 @@ export function CatalogSection({
             ) : products.length === 0 ? (
               <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 rounded-2xl p-12 text-center">
                 <p className="font-display text-lg font-semibold text-slate-900 dark:text-white mb-2">
-                  {activeCategory === 'favorites'
+                  {activeModule === 'qeu' && (moduleCounts.qeu ?? 0) === 0
+                    ? 'لم يتم سحب أصناف تطبيق كيو (qeu.app) بعد'
+                    : activeModule === 'taibah' && (moduleCounts.taibah ?? 0) === 0
+                    ? 'لم يتم سحب أصناف طيبة هايبرماركت (taibah-hm.com) بعد'
+                    : isExtraYemenModule && (moduleCounts[activeModule] ?? 0) === 0
+                    ? 'لم يتم سحب أصناف هذا الهايبر بعد'
+                    : activeCategory === 'favorites'
                     ? 'قائمة مقاضيك المحفوظة فارغة حالياً'
                     : 'لم نجد منتجات مطابقة للفلاتر المختارة'}
                 </p>
                 <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
-                  {activeCategory === 'favorites'
+                  {activeModule === 'qeu' && (moduleCounts.qeu ?? 0) === 0
+                    ? 'اضغط على «ربط وسحب أصناف كيو» لتسجيل الدخول بحساب كيو أو لصق رمز الجلسة واستيراد الأصناف فوراً.'
+                    : activeModule === 'taibah' && (moduleCounts.taibah ?? 0) === 0
+                    ? 'اضغط على «سحب أصناف طيبة هايبرماركت» لجلب المنتجات والأسعار والأقسام مباشرة من taibah-hm.com.'
+                    : isExtraYemenModule && (moduleCounts[activeModule] ?? 0) === 0
+                    ? 'اضغط على زر السحب بالأسفل لجلب الأصناف والأسعار وروابط الصور مباشرة من المتجر.'
+                    : activeCategory === 'favorites'
                     ? 'اضغط على أيقونة القلب بجانب أي منتج لحفظه وتكرار طلبه بسهولة.'
                     : 'جرّب تعديل نطاق السعر أو البحث بكلمة أخرى.'}
                 </p>
-                <button
-                  type="button"
-                  onClick={onResetFilters}
-                  className="px-5 py-2.5 bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
-                >
-                  عرض جميع المنتجات
-                </button>
+                {activeModule === 'qeu' &&
+                (moduleCounts.qeu ?? 0) === 0 &&
+                onOpenQeuConnect ? (
+                  <button
+                    type="button"
+                    onClick={onOpenQeuConnect}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Smartphone className="w-4 h-4" aria-hidden="true" />
+                    <span>ربط وسحب أصناف كيو (qeu.app)</span>
+                  </button>
+                ) : activeModule === 'taibah' &&
+                  (moduleCounts.taibah ?? 0) === 0 &&
+                  onOpenTaibahConnect ? (
+                  <button
+                    type="button"
+                    onClick={onOpenTaibahConnect}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Store className="w-4 h-4" aria-hidden="true" />
+                    <span>سحب أصناف طيبة هايبرماركت (taibah-hm.com)</span>
+                  </button>
+                ) : isExtraYemenModule &&
+                  (moduleCounts[activeModule] ?? 0) === 0 &&
+                  onOpenYemenMarkets ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenYemenMarkets(activeModule)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Store className="w-4 h-4" aria-hidden="true" />
+                    <span>فتح بوابة السحب المباشر لهذا المتجر</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onResetFilters}
+                    className="px-5 py-2.5 bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+                  >
+                    عرض جميع المنتجات
+                  </button>
+                )}
               </div>
             ) : (
               <>
@@ -681,14 +953,28 @@ export function CatalogSection({
                       product.originalPrice > product.price
                         ? product.originalPrice - product.price
                         : 0;
-                    const boughtYesterday =
-                      product.hasRealImage &&
-                      (savingsAmount > 0 || product.sourceOrder < 180)
-                        ? 140 +
-                          ((product.sourceOrder * 37 +
-                            product.name.length * 19) %
-                            840)
-                        : 0;
+                    const writtenTextBlock =
+                      product.offerPageItems && product.offerPageItems.length > 0
+                        ? '\nالأصناف المكتوبة:\n' +
+                          product.offerPageItems
+                            .map(
+                              (it) =>
+                                `- ص${it.pageNumber}: ${it.productName}${
+                                  it.offerPrice > 0
+                                    ? ` (${formatPriceNumber(it.offerPrice)} ر.ي)`
+                                    : ''
+                                }`
+                            )
+                            .join('\n')
+                        : '';
+                    const itemCopyText = `${product.name}\n${product.description}\nالسعر: ${product.price} ر.ي${
+                      product.barcode ? `\nالباركود: ${product.barcode}` : ''
+                    }\nرابط الصورة: ${product.image ?? ''}\nرابط المنتج: ${
+                      product.sourceUrl ?? ''
+                    }${writtenTextBlock}`;
+                    const isRowCopied = copiedId === `card-${product.id}`;
+                    const isImgCopied = copiedId === `img-${product.id}`;
+                    const isUrlCopied = copiedId === `url-${product.id}`;
 
                     return (
                       <article
@@ -721,6 +1007,14 @@ export function CatalogSection({
                                     ? `أسطوري · -${savingsPercent}%`
                                     : 'عرض موفر'}
                                 </span>
+                              </span>
+                            )}
+
+                            {/* Multi-page flyer badge */}
+                            {product.galleryImages && product.galleryImages.length > 1 && (
+                              <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 bg-slate-900/80 text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-lg shadow-xs pointer-events-none tabular-nums">
+                                <ImageIcon className="w-3 h-3" aria-hidden="true" />
+                                <span>{product.galleryImages.length} صفحات</span>
                               </span>
                             )}
 
@@ -792,7 +1086,10 @@ export function CatalogSection({
                           {/* Product Info */}
                           <div className="p-3 sm:p-4 pb-1.5">
                             <div className="flex items-center gap-1 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mb-1">
-                              <span className="truncate">{product.categoryLabel}</span>
+                              <span className="truncate">
+                                {product.moduleName ? `${product.moduleName} · ` : ''}
+                                {product.categoryLabel}
+                              </span>
                               <ChevronLeft
                                 className="w-3 h-3 shrink-0 text-slate-400"
                                 aria-hidden="true"
@@ -809,30 +1106,100 @@ export function CatalogSection({
                               </h3>
                             </button>
 
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                              {product.unit}
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                              {product.description}
                             </p>
+
+                            {product.sourceSite === 'yemenoffers' &&
+                              product.offerPageItems &&
+                              product.offerPageItems.length > 0 && (
+                                <div className="mt-2 p-2 rounded-lg bg-emerald-50/80 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 space-y-1">
+                                  <p className="text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+                                    الأصناف المكتوبة ({product.offerPageItems.length} صنف):
+                                  </p>
+                                  <ul className="space-y-0.5 text-[10px] text-slate-700 dark:text-slate-200">
+                                    {product.offerPageItems
+                                      .slice(0, 4)
+                                      .map((it, idx) => (
+                                        <li
+                                          key={`${product.id}-card-it-${idx}`}
+                                          className="flex items-center justify-between gap-1.5"
+                                        >
+                                          <span className="truncate">
+                                            • ص{it.pageNumber}: {it.productName}
+                                          </span>
+                                          {it.offerPrice > 0 && (
+                                            <span className="shrink-0 font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                                              {formatPriceNumber(it.offerPrice)} ر.ي
+                                            </span>
+                                          )}
+                                        </li>
+                                      ))}
+                                  </ul>
+                                </div>
+                              )}
+
+                            <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              <Barcode
+                                className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>الباركود:</span>
+                              <span
+                                className="font-mono tabular-nums text-slate-700 dark:text-slate-300 truncate select-all"
+                                dir="ltr"
+                              >
+                                {product.barcode ?? 'غير متوفر'}
+                              </span>
+                            </div>
+
+                            {product.sourceUrl && (
+                              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                <Link2
+                                  className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span className="shrink-0">الرابط:</span>
+                                <a
+                                  href={product.sourceUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  dir="ltr"
+                                  title={product.sourceUrl}
+                                  className="font-mono text-[10px] sm:text-[11px] text-[var(--brand-ink)] hover:underline truncate"
+                                >
+                                  {product.sourceUrl}
+                                </a>
+                              </div>
+                            )}
                           </div>
                         </div>
 
-                        {/* Price + Savings Badge + Daily Demand + Barcode Footer */}
-                        <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-1 space-y-1.5">
-                          <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
-                            <span
-                              className={`text-sm sm:text-lg font-bold tabular-nums ${
-                                savingsAmount > 0
-                                  ? 'text-rose-600 dark:text-rose-400'
-                                  : 'text-slate-900 dark:text-white'
-                              }`}
-                            >
-                              {formatPriceNumber(product.price)}{' '}
-                              <span className="text-[11px] sm:text-xs font-medium">
-                                ر.ي
+                        {/* Price + Savings Badge + Quick Copy Actions */}
+                        <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-1.5 space-y-2">
+                          <div className="flex items-baseline justify-between gap-1.5 flex-wrap">
+                            <div className="flex items-baseline gap-1.5">
+                              <span
+                                className={`text-sm sm:text-lg font-bold tabular-nums ${
+                                  savingsAmount > 0
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : 'text-slate-900 dark:text-white'
+                                }`}
+                              >
+                                {formatPriceNumber(product.price)}{' '}
+                                <span className="text-[11px] sm:text-xs font-medium">
+                                  ر.ي
+                                </span>
                               </span>
-                            </span>
-                            {product.originalPrice && (
-                              <span className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 line-through tabular-nums">
-                                {formatPriceNumber(product.originalPrice)}
+                              {product.originalPrice && (
+                                <span className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 line-through tabular-nums">
+                                  {formatPriceNumber(product.originalPrice)}
+                                </span>
+                              )}
+                            </div>
+                            {product.storeName && (
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500 truncate max-w-[110px]">
+                                {product.storeName}
                               </span>
                             )}
                           </div>
@@ -841,28 +1208,66 @@ export function CatalogSection({
                             <SavingsBadge amount={savingsAmount} />
                           )}
 
-                          {boughtYesterday > 0 && (
-                            <p className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                              <TrendingUp
-                                className="w-3 h-3 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>اشتراه +{boughtYesterday} أمس</span>
-                            </p>
-                          )}
-
-                          <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
-                            <Barcode
-                              className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>الباركود:</span>
-                            <span
-                              className="font-mono tabular-nums text-slate-700 dark:text-slate-300 truncate"
-                              dir="ltr"
+                          <div className="flex items-center gap-1.5 pt-1 border-t border-slate-100 dark:border-white/10">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyItem(itemCopyText, `card-${product.id}`)
+                              }
+                              className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0F1520] hover:bg-[var(--brand)] hover:text-white border border-slate-200/80 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
                             >
-                              {product.barcode ?? 'غير متوفر'}
-                            </span>
+                              {isRowCopied ? (
+                                <Check className="w-3 h-3 shrink-0" />
+                              ) : (
+                                <Copy className="w-3 h-3 shrink-0" />
+                              )}
+                              <span>{isRowCopied ? 'تم النسخ' : 'نسخ الصنف'}</span>
+                            </button>
+
+                            {product.sourceUrl && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyItem(
+                                    product.sourceUrl!,
+                                    `url-${product.id}`
+                                  )
+                                }
+                                title="نسخ رابط المنتج"
+                                aria-label={`نسخ رابط منتج ${product.name}`}
+                                className="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0F1520] hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200/80 dark:border-white/10 text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                {isUrlCopied ? (
+                                  <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                                ) : (
+                                  <Link2 className="w-3 h-3 shrink-0" />
+                                )}
+                                <span className="hidden sm:inline">
+                                  {isUrlCopied ? 'تم' : 'الرابط'}
+                                </span>
+                              </button>
+                            )}
+
+                            {product.image && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyItem(product.image!, `img-${product.id}`)
+                                }
+                                title="نسخ رابط الصورة"
+                                aria-label={`نسخ رابط صورة ${product.name}`}
+                                className="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0F1520] hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200/80 dark:border-white/10 text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                {isImgCopied ? (
+                                  <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                                ) : (
+                                  <ImageIcon className="w-3 h-3 shrink-0" />
+                                )}
+                                <span className="hidden sm:inline">
+                                  {isImgCopied ? 'تم' : 'الصورة'}
+                                </span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       </article>
